@@ -189,7 +189,7 @@ class CloudOperator:
                 "lambda",
                 "invoke",
                 "--function-name",
-                PREFIX + "-discover",
+                PREFIX + "-discover-img",
                 "--cli-binary-format",
                 "raw-in-base64-out",
                 "--payload",

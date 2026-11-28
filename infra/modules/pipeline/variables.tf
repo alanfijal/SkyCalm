@@ -15,6 +15,11 @@ variable "subnet" { type = string }
 variable "security_group" { type = string }
 variable "execution_role_arn" { type = string }
 variable "grid_role_arn" { type = string }
+variable "forecast_refresh_enabled" {
+  description = "Enable twice-daily NOAA discovery. A rehearsal window temporarily replaces that cadence."
+  type        = bool
+  default     = false
+}
 variable "discovery_window" {
   type    = object({ start = string, end = string })
   default = null

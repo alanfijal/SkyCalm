@@ -17,9 +17,13 @@ locals {
       { Effect = "Allow", Action = "dynamodb:UpdateItem", Resource = local.runs_arn, Condition = local.head_keys },
       { Effect = "Allow", Action = "s3:GetObject", Resource = ["${local.weather_arn}/runs/ti1-cape-v1/*/manifest.json", "${local.weather_arn}/pipeline/jobs/replay-*/manifest.json"] }
     ],
-    routes   = [local.get_tiles, local.job_update],
-    audit    = [local.job_update, { Effect = "Allow", Action = "s3:PutObject", Resource = "${local.weather_arn}/pipeline/receipts/*" }],
-    discover = [local.allow_events, { Effect = "Allow", Action = "dynamodb:GetItem", Resource = local.runs_arn, Condition = local.head_keys }]
+    routes = [local.get_tiles, local.job_update],
+    audit  = [local.job_update, { Effect = "Allow", Action = "s3:PutObject", Resource = "${local.weather_arn}/pipeline/receipts/*" }],
+    discover = [
+      local.allow_events,
+      { Effect = "Allow", Action = "dynamodb:GetItem", Resource = local.runs_arn, Condition = local.head_keys },
+      { Effect = "Allow", Action = "sqs:SendMessage", Resource = aws_sqs_queue.dead["delivery"].arn }
+    ]
   }
 }
 resource "aws_iam_role" "function" {

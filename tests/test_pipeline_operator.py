@@ -104,6 +104,23 @@ def test_cloud_panel_reads_an_absent_lease_from_the_cli(monkeypatch):
         operator.aws("cloudwatch", "describe-alarms")
 
 
+def test_manual_check_invokes_the_deployed_discovery_function(monkeypatch):
+    def aws(self, *args, **kwargs):
+        if args == ("sts", "get-caller-identity"):
+            return {"Account": "111111111111", "Arn": "operator"}
+        assert args[:4] == (
+            "lambda",
+            "invoke",
+            "--function-name",
+            "skycalm-dev-pipeline-discover-img",
+        )
+        Path(args[-1]).write_text('{"found":false}')
+        return {"StatusCode": 200}
+
+    monkeypatch.setattr(CloudOperator, "aws", aws)
+    assert CloudOperator("111111111111", "demo").discover() == {"found": False}
+
+
 @pytest.mark.parametrize("failure_count", [0, 1])
 def test_command_line_refresh_uses_pipeline_admission(tmp_path, monkeypatch, failure_count):
     # The executable records the exact API request and returns an EventBridge response.
