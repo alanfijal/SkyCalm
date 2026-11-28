@@ -33,15 +33,35 @@ run "pipeline_controls" {
   }
   assert {
     condition     = aws_sfn_state_machine.grid.type == "STANDARD" && length(aws_cloudwatch_metric_alarm.queue) == 6 && length(aws_cloudwatch_metric_alarm.workflow) == 2 && length(aws_scheduler_schedule.discovery) == 0
-    error_message = "Use the durable workflow, alarm on delivery failures, and keep continuous discovery off."
+    error_message = "The reusable module must support running on demand, with the workflow and delivery alarms."
+  }
+}
+run "recurring_forecast" {
+  command = plan
+  module { source = "../../modules/pipeline" }
+  variables { forecast_refresh_enabled = true }
+  assert {
+    condition = (
+      length(aws_scheduler_schedule.discovery) == 1 && aws_scheduler_schedule.discovery[0].group_name == "skycalm-dev-pipeline-weather" &&
+      aws_scheduler_schedule.discovery[0].schedule_expression == "rate(12 hours)" && aws_scheduler_schedule.discovery[0].state == "ENABLED" &&
+      aws_scheduler_schedule.discovery[0].start_date == null && aws_scheduler_schedule.discovery[0].end_date == null &&
+      one(aws_scheduler_schedule.discovery[0].flexible_time_window).mode == "OFF" &&
+      one(one(aws_scheduler_schedule.discovery[0].target).retry_policy).maximum_retry_attempts == 1 &&
+      length(one(aws_scheduler_schedule.discovery[0].target).dead_letter_config) == 1 &&
+      length(one(aws_lambda_function_event_invoke_config.discovery.destination_config).on_failure) == 1
+    )
+    error_message = "Use one recurring, bounded-retry check and capture failed deliveries and failed discovery executions."
   }
 }
 run "bounded_discovery" {
   command = plan
   module { source = "../../modules/pipeline" }
-  variables { discovery_window = { start = "2027-01-02T06:00:00Z", end = "2027-01-02T08:00:00Z" } }
+  variables {
+    forecast_refresh_enabled = true
+    discovery_window         = { start = "2027-01-02T06:00:00Z", end = "2027-01-02T08:00:00Z" }
+  }
   assert {
-    condition     = length(aws_scheduler_schedule.discovery) == 1 && aws_scheduler_schedule.discovery[0].end_date == var.discovery_window.end
+    condition     = length(aws_scheduler_schedule.discovery) == 1 && aws_scheduler_schedule.discovery[0].schedule_expression == "rate(15 minutes)" && aws_scheduler_schedule.discovery[0].start_date == var.discovery_window.start && aws_scheduler_schedule.discovery[0].end_date == var.discovery_window.end
     error_message = "The weather check must stop at the end of the rehearsal."
   }
 }
